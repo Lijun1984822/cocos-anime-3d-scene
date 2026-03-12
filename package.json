@@ -1,0 +1,9 @@
+{
+  "name": "cocos-anime-3d-scene",
+  "uuid": "d3a7f1b2-c4e5-4a6b-8d9e-1f2a3b4c5d6e",
+  "creator": {
+    "version": "3.8.6"
+  },
+  "version": "1.0.0",
+  "description": "Anime-style 3D scene with toon shading, particle campfire, and reflective metallic sphere"
+}

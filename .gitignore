@@ -1,0 +1,22 @@
+# Cocos Creator build output
+build/
+library/
+local/
+temp/
+profiles/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Node
+node_modules/
+
+# Logs
+*.log

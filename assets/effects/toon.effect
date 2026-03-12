@@ -1,0 +1,118 @@
+CCEffect %{
+  techniques:
+  - name: opaque
+    passes:
+    - vert: toon-vs:vert
+      frag: toon-fs:frag
+      properties:
+        mainColor:      { value: [1, 1, 1, 1], editor: { type: color } }
+        shadowColor:    { value: [0.3, 0.3, 0.3, 1], editor: { type: color } }
+        specularColor:  { value: [1, 1, 1, 1], editor: { type: color } }
+        shadowThreshold: { value: 0.3 }
+        shadowSoftness:  { value: 0.02 }
+        specularSize:    { value: 0.9 }
+        rimColor:       { value: [1, 1, 1, 0.3], editor: { type: color } }
+        rimPower:       { value: 3.0 }
+    - vert: outline-vs:vert
+      frag: outline-fs:frag
+      rasterizerState:
+        cullMode: front
+      properties:
+        outlineColor:   { value: [0.1, 0.1, 0.1, 1], editor: { type: color } }
+        outlineWidth:   { value: 0.02 }
+}%
+
+CCProgram toon-vs %{
+  precision highp float;
+  #include <builtin/uniforms/cc-global>
+  #include <builtin/uniforms/cc-local>
+
+  in vec3 a_position;
+  in vec3 a_normal;
+
+  out vec3 v_worldNormal;
+  out vec3 v_worldPos;
+
+  vec4 vert() {
+    vec4 worldPos = cc_matWorld * vec4(a_position, 1.0);
+    v_worldPos = worldPos.xyz;
+    v_worldNormal = normalize((cc_matWorldIT * vec4(a_normal, 0.0)).xyz);
+    return cc_matViewProj * worldPos;
+  }
+}%
+
+CCProgram toon-fs %{
+  precision highp float;
+  #include <builtin/uniforms/cc-global>
+
+  in vec3 v_worldNormal;
+  in vec3 v_worldPos;
+
+  uniform ToonParams {
+    vec4 mainColor;
+    vec4 shadowColor;
+    vec4 specularColor;
+    float shadowThreshold;
+    float shadowSoftness;
+    float specularSize;
+    vec4 rimColor;
+    float rimPower;
+  };
+
+  vec4 frag() {
+    vec3 normal = normalize(v_worldNormal);
+    vec3 lightDir = normalize(cc_mainLitDir.xyz);
+    vec3 viewDir = normalize(cc_cameraPos.xyz - v_worldPos);
+
+    // Cel-shading diffuse (2-tone step)
+    float NdotL = dot(normal, -lightDir);
+    float shadow = smoothstep(shadowThreshold - shadowSoftness, shadowThreshold + shadowSoftness, NdotL);
+    vec3 diffuse = mix(shadowColor.rgb, mainColor.rgb, shadow);
+
+    // Specular highlight (hard edge)
+    vec3 halfDir = normalize(-lightDir + viewDir);
+    float NdotH = dot(normal, halfDir);
+    float spec = step(specularSize, NdotH);
+    vec3 specular = specularColor.rgb * spec * 0.5;
+
+    // Rim lighting
+    float rim = 1.0 - max(0.0, dot(viewDir, normal));
+    rim = pow(rim, rimPower) * rimColor.a;
+    vec3 rimContrib = rimColor.rgb * rim;
+
+    vec3 finalColor = diffuse + specular + rimContrib;
+    return vec4(finalColor, mainColor.a);
+  }
+}%
+
+CCProgram outline-vs %{
+  precision highp float;
+  #include <builtin/uniforms/cc-global>
+  #include <builtin/uniforms/cc-local>
+
+  in vec3 a_position;
+  in vec3 a_normal;
+
+  uniform OutlineParams {
+    vec4 outlineColor;
+    float outlineWidth;
+  };
+
+  vec4 vert() {
+    vec3 pos = a_position + a_normal * outlineWidth;
+    return cc_matViewProj * cc_matWorld * vec4(pos, 1.0);
+  }
+}%
+
+CCProgram outline-fs %{
+  precision highp float;
+
+  uniform OutlineParams {
+    vec4 outlineColor;
+    float outlineWidth;
+  };
+
+  vec4 frag() {
+    return outlineColor;
+  }
+}%
